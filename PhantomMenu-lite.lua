@@ -11,7 +11,7 @@
 ]]
 
 local CONFIG = {
-	Version = "1.0.0",
+	Version = "1.0.3",
 	StartOpen = false,       -- 启动即展开
 	Sound = true,            -- 点开关时的提示音
 	Scale = 1.0,             -- 额外整体缩放（1 = 按 1446x900 设计稿等比适配）
@@ -4262,10 +4262,29 @@ local C = {
 	},
 }
 
+--------------------------------------------------------------------------------
+-- 老版客户端可能缺某些属性/枚举：安全赋值 / 安全枚举
+--------------------------------------------------------------------------------
+local U = {}
+function U.set(obj, prop, value)
+	return (pcall(function() obj[prop] = value end))
+end
+
+function U.enum(name, value)
+	local ok, result = pcall(function() return Enum[name][value] end)
+	if ok then return result end
+	return nil
+end
+
+U.Icons = nil
+
 local FONT = {
-	anton = Enum.Font.Oswald,      -- 没加载到外部字体时的近似
-	bangers = Enum.Font.Bangers,
-	cjk = Enum.Font.Gotham,
+	-- 老客户端可能没有 Oswald/Bangers，逐级兜底
+	anton = U.enum("Font", "Oswald") or U.enum("Font", "GothamBold")
+		or Enum.Font.SourceSansBold,
+	bangers = U.enum("Font", "Bangers") or U.enum("Font", "Fantasy")
+		or Enum.Font.SourceSansBold,
+	cjk = U.enum("Font", "Gotham") or Enum.Font.SourceSans,
 }
 -- FontFace 表：执行器支持 getcustomasset + Font.new 时会换成原版 Anton/Bangers/CJK
 local FONT_FACE = {}
@@ -4298,8 +4317,6 @@ local NUMBERS = { "01", "02", "03", "04" }
 --------------------------------------------------------------------------------
 -- utilities
 --------------------------------------------------------------------------------
-local U = {}
-
 function U.clamp(v, lo, hi)
 	if hi < lo then return lo end
 	return math.max(lo, math.min(hi, v))
@@ -4637,8 +4654,8 @@ function U.image(parent, name, x, y, z, tint)
 	img.Position = U.pos(x, y)
 	img.Size = U.dim(man.w, man.h)
 	img.ZIndex = z or 1
-	img.ScaleType = Enum.ScaleType.Stretch
-	img.ResampleMode = Enum.ResampleMode.Linear
+	U.set(img, "ScaleType", U.enum("ScaleType", "Stretch"))
+	U.set(img, "ResampleMode", U.enum("ResampleMode", "Linear"))
 	if tint then img.ImageColor3 = tint end
 	local id = U.texture(name)
 	if id then
@@ -4660,10 +4677,14 @@ function U.text(parent, x, y, str, size, color, role, rotation, strokeWidth, str
 	t.BackgroundTransparency = 1
 	t.BorderSizePixel = 0
 	local face = FONT_FACE[role or "anton"]
+	local applied = false
 	if face then
-		t.FontFace = face
-	else
-		t.Font = FONT[role or "anton"]
+		applied = U.set(t, "FontFace", face)
+	end
+	if not applied then
+		if not U.set(t, "Font", FONT[role or "anton"]) then
+			pcall(function() t.Font = Enum.Font.SourceSans end)
+		end
 	end
 	t.Text = str
 	t.TextSize = math.max(6, U.round(size * (FONT_SCALE[role or "anton"] or 1)))
@@ -4671,7 +4692,7 @@ function U.text(parent, x, y, str, size, color, role, rotation, strokeWidth, str
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.TextYAlignment = Enum.TextYAlignment.Top
 	t.TextWrapped = false
-	t.RichText = false
+	U.set(t, "RichText", false)
 	t.Rotation = rotation or 0
 	t.Size = UDim2.fromOffset(1000, math.max(8, size * 1.5))
 	t.Position = U.pos(x - 2, y - size * 0.18)
@@ -4679,11 +4700,13 @@ function U.text(parent, x, y, str, size, color, role, rotation, strokeWidth, str
 	if strokeWidth and strokeWidth > 0 then
 		t.TextStrokeColor3 = strokeColor or C.black
 		t.TextStrokeTransparency = 0
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = U.clamp(strokeWidth * 1.1, 0.5, 4)
-		stroke.Color = strokeColor or C.black
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-		stroke.Parent = t
+		local okStroke, stroke = pcall(Instance.new, "UIStroke")
+		if okStroke and stroke then
+			stroke.Thickness = U.clamp(strokeWidth * 1.1, 0.5, 4)
+			stroke.Color = strokeColor or C.black
+			U.set(stroke, "ApplyStrokeMode", U.enum("ApplyStrokeMode", "Contextual"))
+			stroke.Parent = t
+		end
 	end
 	t.Parent = parent
 	return t
@@ -5074,7 +5097,7 @@ function Kit.graph(parent, x, y, S)
 		b.BorderSizePixel = 0
 		b.Image = U.texture("bar") or ""
 		b.ImageColor3 = C.red
-		b.ScaleType = Enum.ScaleType.Stretch
+		U.set(b, "ScaleType", U.enum("ScaleType", "Stretch"))
 		b.ZIndex = 3
 		b.Size = UDim2.fromOffset(15, 20)
 		b.Parent = group
@@ -6125,7 +6148,7 @@ local function buildRoot()
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 999999
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	U.set(gui, "ZIndexBehavior", U.enum("ZIndexBehavior", "Sibling"))
 	gui.Parent = guiParent
 
 	local root = Instance.new("Frame")
@@ -6289,8 +6312,8 @@ function App.start()
 	U.loadFonts()
 	buildRoot()
 	pcall(function()
-		print(string.format("[PhantomMenu] sprites=%d mode=%s fonts=%d executor=%s",
-			AssetState.files or 0, tostring(AssetState.mode), U.fontFaceCount or 0,
+		print(string.format("[PhantomMenu v%s] sprites=%d mode=%s fonts=%d executor=%s",
+			CONFIG.Version, AssetState.files or 0, tostring(AssetState.mode), U.fontFaceCount or 0,
 			tostring(identifyexecutor and identifyexecutor() or "unknown")))
 	end)
 	IslandUI.refresh()
