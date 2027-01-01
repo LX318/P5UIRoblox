@@ -16,6 +16,9 @@ local CONFIG = {
 	Sound = true,            -- 点开关时的提示音
 	Scale = 1.0,             -- 额外整体缩放（1 = 按 1446x900 设计稿等比适配）
 	AssetFolder = "PhantomMenu",  -- writefile 目录
+	Backdrop = 1.0,          -- 打开菜单时的压暗程度：1=完全透明（看见游戏），0.5=半压暗，0=全黑
+	SafeArea = true,         -- 避开手机刘海/状态栏
+	TextNudgeY = 0,          -- 全局文字纵向微调（正数=往下）。手机上若觉得字偏高就设 1~3
 	UseHttp = true,         -- true 时从 AssetBase 下载精灵（需配 AssetBase）
 	AssetBase = "https://raw.githubusercontent.com/LX318/P5UIRoblox/main/assets/",
 }
@@ -4288,10 +4291,14 @@ local FONT = {
 }
 -- FontFace 表：执行器支持 getcustomasset + Font.new 时会换成原版 Anton/Bangers/CJK
 local FONT_FACE = {}
-local FONT_FILES = { anton = "anton.ttf", bangers = "bangers.ttf", cjk = "ui-cjk.ttf" }
+local FONT_FILES = { anton = "anton.ttf", bangers = "bangers.ttf", cjk = "phantom-cjk.otf" }
 -- 字号系数：用原版字体时按 C++ 的字面比例；退化时按 Roblox 字体的字高补正
 local FONT_SCALE = { anton = 1.08, bangers = 1.0, cjk = 1.0 }
 local FONT_SCALE_REAL = { anton = 1.145, bangers = 1.062, cjk = 1.2 }
+
+-- 文字微调（设计像素）：默认 0，就是 ImGui 的 em 顶端对齐
+local TEXT_NUDGE_X = { anton = 0, bangers = 0, cjk = 0 }
+local TEXT_NUDGE_Y = { anton = 0, bangers = 0, cjk = 0 }
 
 --------------------------------------------------------------------------------
 -- design canvas
@@ -4694,8 +4701,9 @@ function U.text(parent, x, y, str, size, color, role, rotation, strokeWidth, str
 	t.TextWrapped = false
 	U.set(t, "RichText", false)
 	t.Rotation = rotation or 0
-	t.Size = UDim2.fromOffset(1000, math.max(8, size * 1.5))
-	t.Position = U.pos(x - 2, y - size * 0.18)
+	t.Size = UDim2.fromOffset(1000, math.max(8, size * 1.7))
+	t.Position = U.pos(x + (TEXT_NUDGE_X[role or "anton"] or 0) + (U.nudgeX or 0),
+		y + (TEXT_NUDGE_Y[role or "anton"] or 0) + (CONFIG.TextNudgeY or 0) + (U.nudgeY or 0))
 	t.ZIndex = 20
 	if strokeWidth and strokeWidth > 0 then
 		t.TextStrokeColor3 = strokeColor or C.black
@@ -4822,8 +4830,14 @@ function Kit.toggle(parent, x, y, S, key, onChange)
 	local group = U.group(parent, x, y, 124, 42, 24)
 	local sp = sprite("toggle_off")
 	local img = U.image(group, "toggle_off", sp.x - BAKED_AT.toggle[1], sp.y - BAKED_AT.toggle[2], 2)
-	local labelOff = U.text(group, 1, 10, "OFF", 18, C.black, "anton", -4)
-	local labelOn = U.text(group, 63, 10, "ON!", 18, C.white, "anton", -4)
+	local labelOff = U.text(group, 1, 0, "OFF", 18, C.black, "anton", -4)
+	labelOff.Size = UDim2.fromOffset(61, 42)
+	labelOff.TextXAlignment = Enum.TextXAlignment.Center
+	labelOff.TextYAlignment = Enum.TextYAlignment.Center
+	local labelOn = U.text(group, 62, 0, "ON!", 18, C.white, "anton", -4)
+	labelOn.Size = UDim2.fromOffset(60, 42)
+	labelOn.TextXAlignment = Enum.TextXAlignment.Center
+	labelOn.TextYAlignment = Enum.TextYAlignment.Center
 	local function refresh()
 		local on = S.settings[key] and true or false
 		local name = on and "toggle_on" or "toggle_off"
@@ -4952,7 +4966,9 @@ local MODES = { "NEAREST", "LOWEST HP", "CROSSHAIR", "THREAT" }
 function Kit.dropdown(parent, x, y, S, absX, absY)
 	local group = U.group(parent, x, y, 176, 40, 24)
 	local img, sp = Kit.spriteAt(group, "dropdown", 0, 0, BAKED_AT.dropdown, 2)
-	local label = U.text(group, 16, 9, MODES[S.settings.target + 1], 18, C.black, "anton", 0)
+	local label = U.text(group, 16, 0, MODES[S.settings.target + 1], 18, C.black, "anton", 0)
+	label.Size = UDim2.fromOffset(150, 40)
+	label.TextYAlignment = Enum.TextYAlignment.Center
 	local btn = U.button(group, 0, 0, 176, 40, 30)
 	local refresh
 	btn.MouseButton1Click:Connect(function()
@@ -4980,7 +4996,9 @@ function Kit.openDropdown(absX, absY, S, refresh)
 		img.Size = U.dim(sp.w, sp.h)
 	end
 	for slot = 0, 3 do
-		local t = U.text(frame, 16, 8 + slot * 43, MODES[slot + 1], 18, C.white, "anton", 0)
+		local t = U.text(frame, 16, slot * 43, MODES[slot + 1], 18, C.white, "anton", 0)
+		t.Size = UDim2.fromOffset(150, 40)
+		t.TextYAlignment = Enum.TextYAlignment.Center
 		local btn = U.button(frame, 0, slot * 43, 192, 40, 30)
 		btn.MouseButton1Click:Connect(function()
 			S.settings.target = slot
@@ -5007,7 +5025,8 @@ function Kit.shortcut(parent, x, y, S)
 	local label = U.text(group, 0, 0, "VOL+", 20, C.white, "anton", 0)
 	label.Size = UDim2.fromOffset(145, 44)
 	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.Position = U.pos(0, 8)
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.Position = U.pos(0, 0)
 	local editing = false
 	local btn = U.button(group, 0, 0, 145, 44, 30)
 	btn.MouseButton1Click:Connect(function()
@@ -5036,7 +5055,8 @@ function Kit.action(parent, x, y, S, labelText, danger, onClick)
 	local label = U.text(group, 0, 0, labelText, 20, C.white, "anton", 0)
 	label.Size = UDim2.fromOffset(w, 44)
 	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.Position = U.pos(0, 9)
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.Position = U.pos(0, 0)
 	local btn = U.button(group, 0, 0, w, 44, 30)
 	btn.MouseButton1Click:Connect(function()
 		U.beep(1.12)
@@ -5192,15 +5212,21 @@ local function buildRow(parent, area, index, en, zh, h, wide)
 	local num = U.text(group, 10, line, string.format("%02d", index + 1), 14, C.white, "anton", 0)
 	num.Size = UDim2.fromOffset(30, 22)
 	num.TextXAlignment = Enum.TextXAlignment.Center
-	num.Position = U.pos(10, line - 2)
+	num.Position = U.pos(10, line)
 	local title = U.text(group, 52, line - 1, en, 22, C.white, "anton", 0)
 	title.Size = UDim2.fromOffset(420, 34)
-	title.Position = U.pos(52, line - 7)
 	local zhX = 65 + U.measureRoblox(en, 22, "anton")
 	local sub = U.text(group, zhX, line + 7, zh, 12, C.muted, "cjk", 0)
 	sub.TextTransparency = 0.35
-	sub.Size = UDim2.fromOffset(260, 22)
-	sub.Position = U.pos(zhX, line + 1)
+	sub.Size = UDim2.fromOffset(300, 22)
+	-- 用 Roblox 自己算出的文本宽度再校正一次（不同客户端字宽差异）
+	local function fixZh()
+		local ok, bounds = pcall(function() return title.TextBounds end)
+		if ok and bounds and bounds.X and bounds.X > 1 then
+			sub.Position = U.pos(52 + bounds.X + 13, line + 7)
+		end
+	end
+	if task and task.defer then task.defer(fixZh) else fixZh() end
 	return group
 end
 
@@ -5262,7 +5288,7 @@ function Pages.build(container, S, pageIndex)
 				function() return S[key] end)
 			table.insert(Pages.widgets, w)
 		elseif row.style == "memory" then
-			local t = U.text(group, ctlX - 145, (row.h - 31) / 2 - 2, "2.31 GB", 31, C.white, "anton", 0)
+			local t = U.text(group, ctlX - 145, (row.h - 31) / 2, "2.31 GB", 31, C.white, "anton", 0)
 			t.Size = UDim2.fromOffset(145, 44)
 			t.TextXAlignment = Enum.TextXAlignment.Center
 			table.insert(Pages.widgets, { refresh = function()
@@ -5275,6 +5301,7 @@ function Pages.build(container, S, pageIndex)
 			badge.Size = UDim2.fromOffset(85, 30)
 			badge.TextXAlignment = Enum.TextXAlignment.Center
 			badge.Position = U.pos(px + 88, (row.h - 36) / 2 + 3)
+			badge.TextYAlignment = Enum.TextYAlignment.Center
 			local plate = U.image(group, "bar", px + 88, (row.h - 36) / 2 + 3, 3, C.white)
 			if plate then
 				plate.Size = UDim2.fromOffset(85, 30)
@@ -5933,16 +5960,49 @@ local function viewport()
 	return Vector2.new(1280, 720)
 end
 
+local safeInset = { left = 0, top = 0, right = 0, bottom = 0 }
+
+local function readSafeArea()
+	if not CONFIG.SafeArea then
+		safeInset.left, safeInset.top, safeInset.right, safeInset.bottom = 0, 0, 0, 0
+		return
+	end
+	local ok, a, b = pcall(function()
+		return GuiService:GetGuiInset()
+	end)
+	if not ok or not a then return end
+	if typeof and typeof(a) == "Vector2" then
+		safeInset.top = a.Y
+		safeInset.left = a.X
+		if typeof(b) == "Vector2" then
+			safeInset.bottom = b.Y
+			safeInset.right = b.X
+		end
+	elseif type(a) == "table" then
+		safeInset.top = (a.Y or 0)
+		safeInset.left = (a.X or 0)
+	end
+end
+
 function App.updateScale()
 	local vp = viewport()
-	local scale = math.min(vp.X / CANVAS.w, vp.Y / CANVAS.h) * (CONFIG.Scale or 1)
+	readSafeArea()
+	local availW = vp.X - safeInset.left - safeInset.right
+	local availH = vp.Y - safeInset.top - safeInset.bottom
+	if availW < 200 or availH < 200 then
+		availW, availH = vp.X, vp.Y
+		safeInset.left, safeInset.top, safeInset.right, safeInset.bottom = 0, 0, 0, 0
+	end
+	local scale = math.min(availW / CANVAS.w, availH / CANVAS.h) * (CONFIG.Scale or 1)
 	scale = math.max(0.35, scale)
 	appScale = scale
 	local uiScale = Root:FindFirstChildWhichIsA("UIScale")
 	if uiScale then uiScale.Scale = scale end
 	local w = CANVAS.w * scale
 	local h = CANVAS.h * scale
-	Root.Position = UDim2.fromOffset(math.floor((vp.X - w) / 2), math.floor((vp.Y - h) / 2))
+	Root.Position = UDim2.fromOffset(
+		math.floor(safeInset.left + (availW - w) / 2),
+		math.floor(safeInset.top + (availH - h) / 2))
 	Root.Size = UDim2.fromOffset(CANVAS.w, CANVAS.h)
 end
 
@@ -5984,7 +6044,7 @@ function App.open()
 		TweenService:Create(scaleObj, TweenInfo.new(0.46, Enum.EasingStyle.Exponential,
 			Enum.EasingDirection.Out), { Scale = PANEL.scale }):Play()
 	end
-	U.tween(background, U.SMOOTH, { BackgroundTransparency = CONFIG.Background or 0.55 })
+	U.tween(background, U.SMOOTH, { BackgroundTransparency = CONFIG.Backdrop or 1 })
 	if fabGroup then
 		fabGroup.Visible = false
 	end
@@ -6102,6 +6162,11 @@ end
 -- toast / 重置弹窗
 --------------------------------------------------------------------------------
 local toastToken = 0
+
+function App.rebuildText()
+	if S.open then PanelUI.setPage(S.page, true) end
+	IslandUI.refresh()
+end
 
 function App.toast(text)
 	if not toastFrame then return end
@@ -6373,5 +6438,20 @@ end
 
 
 
-_G.PhantomMenu = App
+-- 运行时接口（控制台可直接调用）
+_G.PhantomMenu = {
+	open = App.open,
+	close = App.close,
+	setPage = App.setPage,
+	expandIsland = App.expandIsland,
+	collapseIsland = App.collapseIsland,
+	toast = App.toast,
+	state = S,
+	-- 文字整体微调：正数往下
+	setTextNudge = function(dy)
+		U.nudgeY = dy or 0
+		App.rebuildText()
+	end,
+	version = CONFIG.Version,
+}
 App.start()
