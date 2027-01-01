@@ -11,7 +11,7 @@
 ]]
 
 local CONFIG = {
-	Version = "1.0.3",
+	Version = "1.0.4",
 	StartOpen = false,       -- 启动即展开
 	Sound = true,            -- 点开关时的提示音
 	Scale = 1.0,             -- 额外整体缩放（1 = 按 1446x900 设计稿等比适配）
