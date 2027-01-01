@@ -1,0 +1,5 @@
+Noto Sans SC — SIL Open Font License 1.1
+
+本仓库 fonts/phantom-cjk.otf 由 NotoSansSC-Black.otf 裁剪而来，
+仅保留界面上出现的 495 个字符，以减小体积；授权沿用 OFL 1.1。
+完整许可见 https://github.com/googlefonts/noto-cjk/blob/main/Sans/LICENSE
