@@ -33,7 +33,7 @@
 把 `PhantomMenu.lua` 整段贴进执行器执行，或
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/lil1552310991-creator/persona-ui-roblox/main/PhantomMenu.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LX318/P5UIRoblox/main/PhantomMenu.lua"))()
 ```
 
 首次运行会把 83 张精灵图写入执行器的 `PhantomMenu/` 目录（约 220KB），之后复用缓存。
@@ -41,7 +41,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/lil1552310991-creator
 ### 方式 B：lite 版（脚本只有 ~145KB，图片走本仓库）
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/lil1552310991-creator/persona-ui-roblox/main/PhantomMenu-lite.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LX318/P5UIRoblox/main/PhantomMenu-lite.lua"))()
 ```
 
 启动时逐张下载 `assets/*.png` 再转成本地贴图，适合想替换素材的人。

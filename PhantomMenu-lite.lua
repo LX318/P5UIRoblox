@@ -17,7 +17,7 @@ local CONFIG = {
 	Scale = 1.0,             -- 额外整体缩放（1 = 按 1446x900 设计稿等比适配）
 	AssetFolder = "PhantomMenu",  -- writefile 目录
 	UseHttp = true,         -- true 时从 AssetBase 下载精灵（需配 AssetBase）
-	AssetBase = "https://raw.githubusercontent.com/lil1552310991-creator/persona-ui-roblox/main/assets/",
+	AssetBase = "https://raw.githubusercontent.com/LX318/P5UIRoblox/main/assets/",
 }
 
 local ASSETS = nil
