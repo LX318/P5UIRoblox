@@ -4445,54 +4445,6 @@ function U.measureRoblox(str, size, role)
 	return #str * size * 0.5
 end
 
-U.fontFaceCount = 0
-
--- 从执行器目录 / HTTP 载入原版字体，成功则换成 FontFace
-function U.loadFonts()
-	local hasFontNew = pcall(function() return type(Font.new) == "function" end)
-	if not hasFontNew then return end
-	if not hasFilesystem() then return end
-	local loaded = {}
-	for role, file in pairs(FONT_FILES) do
-		local path = CONFIG.AssetFolder .. "/" .. file
-		local need = true
-		if type(isfile) == "function" then
-			local ok, exists = pcall(isfile, path)
-			need = not (ok and exists)
-		end
-		if need then
-			local data = FONTS and FONTS[role]
-			if data and data ~= "" then
-				pcall(writefile, path, U.b64decode(data))
-			elseif CONFIG.AssetBase and #CONFIG.AssetBase > 0 then
-				local root = string.gsub(CONFIG.AssetBase, "assets/$", "")
-				local ok, body = pcall(function()
-					return game:HttpGet(root .. "fonts/" .. file, true)
-				end)
-				if ok and type(body) == "string" and #body > 2048 then
-					pcall(writefile, path, body)
-				end
-			end
-		end
-		if type(isfile) == "function" and isfile(path) then
-			local ok, id = pcall(getcustomasset, path)
-			if ok and type(id) == "string" then
-				local ok2, face = pcall(Font.new, id)
-				if ok2 and face then
-					FONT_FACE[role] = face
-					U.fontFaceCount = U.fontFaceCount + 1
-					loaded[role] = true
-				end
-			end
-		end
-	end
-	if loaded.anton then
-		for role, value in pairs(FONT_SCALE_REAL) do
-			if loaded[role] or role == "cjk" then FONT_SCALE[role] = value end
-		end
-	end
-end
-
 function U.fmtTime(sec)
 	sec = math.max(0, math.floor(sec))
 	return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
@@ -4635,6 +4587,57 @@ end
 local function textsOf(name)
 	if not MAN or not MAN.texts then return nil end
 	return MAN.texts[name]
+end
+
+--------------------------------------------------------------------------------
+-- 原版字体（Anton / Bangers / Photoshop UI CJK）通过 getcustomasset + Font.new 载入
+--------------------------------------------------------------------------------
+U.fontFaceCount = 0
+
+-- 从执行器目录 / HTTP 载入原版字体，成功则换成 FontFace
+function U.loadFonts()
+	local hasFontNew = pcall(function() return type(Font.new) == "function" end)
+	if not hasFontNew then return end
+	if not hasFilesystem() then return end
+	local loaded = {}
+	for role, file in pairs(FONT_FILES) do
+		local path = CONFIG.AssetFolder .. "/" .. file
+		local need = true
+		if type(isfile) == "function" then
+			local ok, exists = pcall(isfile, path)
+			need = not (ok and exists)
+		end
+		if need then
+			local data = FONTS and FONTS[role]
+			if data and data ~= "" then
+				pcall(writefile, path, U.b64decode(data))
+			elseif CONFIG.AssetBase and #CONFIG.AssetBase > 0 then
+				local root = string.gsub(CONFIG.AssetBase, "assets/$", "")
+				local ok, body = pcall(function()
+					return game:HttpGet(root .. "fonts/" .. file, true)
+				end)
+				if ok and type(body) == "string" and #body > 2048 then
+					pcall(writefile, path, body)
+				end
+			end
+		end
+		if type(isfile) == "function" and isfile(path) then
+			local ok, id = pcall(getcustomasset, path)
+			if ok and type(id) == "string" then
+				local ok2, face = pcall(Font.new, id)
+				if ok2 and face then
+					FONT_FACE[role] = face
+					U.fontFaceCount = U.fontFaceCount + 1
+					loaded[role] = true
+				end
+			end
+		end
+	end
+	if loaded.anton then
+		for role, value in pairs(FONT_SCALE_REAL) do
+			if loaded[role] or role == "cjk" then FONT_SCALE[role] = value end
+		end
+	end
 end
 
 --------------------------------------------------------------------------------
